@@ -4,7 +4,8 @@ Snap a photo of a group receipt, claim items on behalf of each friend, and see w
 owes the person who paid. Shared items are split only among the people who had them; anything
 nobody claims is split across everyone. The amounts always add up to the receipt total.
 
-Proof of concept built for the Devpost *Build With AI: Basics* hackathon. Runs locally only.
+Proof of concept built for the Devpost *Build With AI: Basics* hackathon. Runs on your own computer;
+friends can open one bill from their phones through a share link.
 
 ## How it works
 
@@ -70,13 +71,18 @@ your name, tick what you had, see what you owe. Their ticks appear on the payer'
 
 The friend's phone has to be able to reach your Mac:
 
-- **Same Wi-Fi:** `streamlit run frontend/app.py --server.address 0.0.0.0` and set `APP_URL` in
-  `.env` to `http://<your-mac-ip>:8501` (`ipconfig getifaddr en0`). Many campus, office, and
+- **Same Wi-Fi:** set `APP_URL` in `.env` to `http://<your-mac-ip>:8502` (`ipconfig getifaddr en0`),
+  restart your own screen, and start a second, friends-only screen:
+  `SHARE_ONLY=1 streamlit run frontend/app.py --server.port 8502 --server.address 0.0.0.0`.
+  Many campus, office, and
   apartment networks block devices from seeing each other; if the phone gets "connection failed",
   use the tunnel or your phone's hotspot.
-- **Anywhere, via a tunnel:** `scripts/share.sh` starts ngrok and the screen together and prints
-  the public address. Anyone with the address can reach the whole app while it runs, so stop it
-  (Ctrl-C) when you're done.
+- **Anywhere, via a tunnel:** stop your own screen (leave the backend running), then run
+  `scripts/share.sh`. It starts your screen on `localhost:8501` and puts a separate friends-only
+  screen online through ngrok. Stop it with Ctrl-C when you're done.
+
+The friends-only screen (`SHARE_ONLY=1`) opens bills by share link and nothing else: no Upload, no
+History. Never put the normal screen online. It can open every bill and make paid Google reads.
 
 Known limit: the link identifies the bill, not the person, so anyone with it can pick any name.
 Per-person links are the natural next step. Approval rounds from the original design are not built.
@@ -103,12 +109,13 @@ every row on all five (Google: three of five) but took 30–55 s versus about 2 
 
 ## Security notes
 
-Threat model: one person, on their own laptop. Nothing is exposed to the internet.
+Threat model: one person on their own laptop, plus friends they send a share link to. Nothing is
+reachable from other devices unless you turn on sharing, and then only the friends-only screen is.
 
 - **Secrets stay out of git.** The Google key, `.env`, the database, and all saved reader
   responses are ignored (only `backend/fixtures/sample.json` is committed). The service account
   has a single role, *Document AI API User*.
-- **Nothing listens beyond this machine.** The backend binds to `127.0.0.1`; the screen is
+- **Nothing listens beyond this machine by default.** The backend binds to `127.0.0.1`; the screen is
   pinned to `localhost` in `.streamlit/config.toml`.
 - **Uploads are checked before any paid call:** JPEG/PNG/WebP/PDF only, 10 MB max, and the
   bytes must decode as a real image (or start like a PDF).
@@ -122,11 +129,9 @@ Threat model: one person, on their own laptop. Nothing is exposed to the interne
 - **Queries are parameterised**; all ids are integers; fixture file names are SHA-256 hex.
 - Dependencies are pinned and checked with `pip-audit` (clean as of 2026-10-10).
 
-Not done, because this version has no network users: authentication, rate limiting, HTTPS.
-The shareable-link design in `../devpost/spec.md` must add unguessable share tokens, "a friend
-can only claim for themselves", and an upload rate limit (each Google read costs money).
+Not done: accounts, rate limiting, and "a friend can only claim for themselves". Links use
+unguessable tokens, but they don't expire. The ngrok address uses HTTPS; same-Wi-Fi sharing does not.
 
 ## What's deliberately not here
 
-One person claims on behalf of everyone from one screen. The shareable-link, multi-device
-version is designed in `../devpost/spec.md` but not built. No accounts, no payments.
+No accounts, no payments, no per-person links, and no approval step before the split is final.

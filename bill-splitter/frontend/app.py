@@ -331,6 +331,10 @@ token = st.query_params.get("share")
 if token:
     shared_page(token)
     st.stop()
+if os.getenv("SHARE_ONLY", "0") not in ("", "0"):
+    # The copy of the screen that friends can reach: never show Upload (paid reads) or History.
+    st.info("Open the link or QR code your friend sent you to see the bill.")
+    st.stop()
 
 upload, history = st.tabs(["Upload", "History"])
 with upload:

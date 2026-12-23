@@ -18,6 +18,38 @@ FAKE_BILL = {
 }
 
 
+def test_share_only_screen_hides_upload_and_history(monkeypatch):
+    from frontend import api_client
+
+    def not_allowed(*args, **kwargs):
+        raise AssertionError("the public screen must not touch other bills")
+
+    for name in ("list_bills", "get_bill", "create_bill"):
+        monkeypatch.setattr(api_client, name, not_allowed)
+    monkeypatch.setattr(api_client, "get_shared_bill", lambda token: FAKE_BILL)
+    monkeypatch.setenv("SHARE_ONLY", "1")
+
+    at = AppTest.from_file(str(APP))
+    at.session_state["bill_id"] = 1
+    at.run(timeout=30)
+    assert not at.exception and at.tabs == [] and at.button == [] and len(at.info) == 1
+
+    at = AppTest.from_file(str(APP))
+    at.query_params["share"] = "tok"  # a real share link still works
+    at.run(timeout=30)
+    assert not at.exception and at.metric[0].value == "$1.50"
+
+
+def test_normal_screen_still_has_upload_and_history(monkeypatch):
+    from frontend import api_client
+
+    monkeypatch.setattr(api_client, "list_bills", lambda: [])
+    monkeypatch.setenv("SHARE_ONLY", "0")
+    at = AppTest.from_file(str(APP))
+    at.run(timeout=30)
+    assert not at.exception and [t.label for t in at.tabs] == ["Upload", "History"]
+
+
 def test_friend_page_shows_only_their_claims(monkeypatch):
     from frontend import api_client
 
